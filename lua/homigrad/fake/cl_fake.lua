@@ -763,10 +763,24 @@ end)]]
 
 local hg_fakehands = CreateClientConVar("hg_fakehands", "1", true, false, "Toggle hand icons while ragdolled", 0, 1)
 local hg_fake_stamina = ConVarExists("hg_fake_stamina") and GetConVar("hg_fake_stamina") or CreateConVar("hg_fake_stamina", "1", FCVAR_REPLICATED, "Enables stamina when ragdolled", 0, 1)
+local matHandOpen = Material("homigrad/fake/hand_open.png")
+local matHandClosed = Material("homigrad/fake/hand_closed.png")
 local tblHands = {
-	{bone = "ValveBiped.Bip01_L_Hand", middle = "ValveBiped.Bip01_L_Finger2", grab = "ValveBiped.Bip01_L_Finger11", amputated = "larmamputated"},
-	{bone = "ValveBiped.Bip01_R_Hand", middle = "ValveBiped.Bip01_R_Finger2", grab = "ValveBiped.Bip01_R_Finger11", amputated = "rarmamputated"}
+	{bone = "ValveBiped.Bip01_L_Hand", middle = "ValveBiped.Bip01_L_Finger2", grab = "ValveBiped.Bip01_L_Finger11", amputated = "larmamputated", u1 = 1, u2 = 0, rotate = -45},
+	{bone = "ValveBiped.Bip01_R_Hand", middle = "ValveBiped.Bip01_R_Finger2", grab = "ValveBiped.Bip01_R_Finger11", amputated = "rarmamputated", u1 = 0, u2 = 1, rotate = 45}
 }
+
+local function DrawHandIcon(x, y, size, hand)
+	local rad = math.rad(hand.rotate)
+	local cos, sin = math.cos(rad) * size / 2, math.sin(rad) * size / 2
+
+	surface.DrawPoly({
+		{x = x - cos + sin, y = y - sin - cos, u = hand.u1, v = 0},
+		{x = x + cos + sin, y = y + sin - cos, u = hand.u2, v = 0},
+		{x = x + cos - sin, y = y + sin + cos, u = hand.u2, v = 1},
+		{x = x - cos - sin, y = y - sin + cos, u = hand.u1, v = 1}
+	})
+end
 
 hook.Add("HUDPaint", "hg_FakeHands", function()
 	if !hg_fakehands:GetBool() then return end
@@ -821,6 +835,7 @@ hook.Add("HUDPaint", "hg_FakeHands", function()
 		local y = hand.pos.y + math.Rand(-1, 1) * shake
 
 		surface.SetDrawColor(255, 255 * (1 - tired), 255 * (1 - tired), 255)
-		surface.DrawRect(x - boxsize / 2, y - boxsize / 2, boxsize, boxsize)
+		surface.SetMaterial(hand.grabbing and matHandClosed or matHandOpen)
+		DrawHandIcon(x, y, boxsize, hand)
 	end
 end)
