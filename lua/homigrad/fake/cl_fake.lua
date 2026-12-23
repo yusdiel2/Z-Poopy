@@ -766,8 +766,8 @@ local hg_fake_stamina = ConVarExists("hg_fake_stamina") and GetConVar("hg_fake_s
 local matHandOpen = Material("homigrad/fake/hand_open.png")
 local matHandClosed = Material("homigrad/fake/hand_closed.png")
 local tblHands = {
-	{bone = "ValveBiped.Bip01_L_Hand", middle = "ValveBiped.Bip01_L_Finger2", grab = "ValveBiped.Bip01_L_Finger11", amputated = "larmamputated", u1 = 1, u2 = 0, rotate = -45},
-	{bone = "ValveBiped.Bip01_R_Hand", middle = "ValveBiped.Bip01_R_Finger2", grab = "ValveBiped.Bip01_R_Finger11", amputated = "rarmamputated", u1 = 0, u2 = 1, rotate = 45}
+	{bone = "ValveBiped.Bip01_L_Hand", middle = "ValveBiped.Bip01_L_Finger2", grab = "ValveBiped.Bip01_L_Finger11", amputated = "larmamputated", key = IN_SPEED, u1 = 1, u2 = 0, rotate = -45},
+	{bone = "ValveBiped.Bip01_R_Hand", middle = "ValveBiped.Bip01_R_Finger2", grab = "ValveBiped.Bip01_R_Finger11", amputated = "rarmamputated", key = IN_WALK, u1 = 0, u2 = 1, rotate = 45}
 }
 
 local function DrawHandIcon(x, y, size, hand)
@@ -782,11 +782,11 @@ local function DrawHandIcon(x, y, size, hand)
 	})
 end
 
-hook.Add("HUDPaint", "hg_FakeHands", function()
+hook.Add("HUDPaintBackground", "hg_FakeHands", function()
 	if !hg_fakehands:GetBool() then return end
 
 	local org = lply.organism
-	local show = IsValid(follow) and lply:Alive() and GetViewEntity() == lply and !hg_thirdperson:GetBool() and !hg.RagdollCombatInUse(lply) and !(org and org.otrub)
+	local show = IsValid(follow) and IsValid(lply.FakeRagdoll) and !(lply.gettingup and lply.gettingup + 1 > CurTime()) and lply:Alive() and GetViewEntity() == lply and !hg_thirdperson:GetBool() and !hg.RagdollCombatInUse(lply) and !(org and org.otrub)
 
 	local size = ScrH() * 0.18
 	local stamina = org and org.stamina
@@ -803,20 +803,43 @@ hook.Add("HUDPaint", "hg_FakeHands", function()
 			local matMiddle = middle and follow:GetBoneMatrix(middle)
 
 			if mat and matMiddle then
-				local pos = LerpVector(0.5, mat:GetTranslation(), matMiddle:GetTranslation()):ToScreen()
+				local center = LerpVector(0.5, mat:GetTranslation(), matMiddle:GetTranslation())
+				local pos = center:ToScreen()
+				local margin = size / 2
 
-				if pos.visible then
-					local grab = follow:LookupBone(hand.grab)
-					local grabbing = grab and not follow:GetManipulateBoneAngles(grab):IsZero()
+				if !pos.visible or pos.x < margin or pos.x > ScrW() - margin or pos.y < margin or pos.y > ScrH() - margin then
+					local off = center - EyePos()
+					local eye = EyeAngles()
+					local ex, ey = off:Dot(eye:Right()), -off:Dot(eye:Up())
 
-					if grabbing and !hand.grabbing then
-						hand.pop = 1
+					if math.abs(ex) < 0.01 and math.abs(ey) < 0.01 then
+						ey = 1
 					end
 
-					hand.grabbing = grabbing
-					hand.pos = pos
-					visible = true
+					local scale = math.min((ScrW() / 2 - margin) / math.abs(ex), (ScrH() / 2 - margin) / math.abs(ey))
+					pos.x = ScrW() / 2 + ex * scale
+					pos.y = ScrH() / 2 + ey * scale
 				end
+
+				local grab = follow:LookupBone(hand.grab)
+				local grabbing = grab and not follow:GetManipulateBoneAngles(grab):IsZero()
+
+				if grabbing and !hand.grabbing then
+					hand.pop = 1
+				end
+
+				hand.grabbing = grabbing
+				hand.pos = pos
+
+				local dir = (matMiddle:GetTranslation() - mat:GetTranslation()):GetNormalized()
+				local eye = EyeAngles()
+				local dx, dy = dir:Dot(eye:Right()), dir:Dot(eye:Up()) + dir:Dot(eye:Forward())
+
+				if dx * dx + dy * dy > 0.04 then
+					hand.rotate = math.deg(math.atan2(dx, dy))
+				end
+
+				visible = true
 			end
 		end
 
@@ -824,17 +847,20 @@ hook.Add("HUDPaint", "hg_FakeHands", function()
 			hand.grabbing = false
 			hand.anim = 0
 			hand.pop = 0
+			hand.alpha = nil
 			continue
 		end
 
 		hand.anim = LerpFT(0.2, hand.anim or 0, hand.grabbing and 1 or 0)
+		local inuse = hand.grabbing or hg.KeyDown(lply, hand.key)
+		hand.alpha = LerpFT(inuse and 0.5 or 0.1, hand.alpha or 0, inuse and 255 or 0)
 		hand.pop = math.Approach(hand.pop or 0, 0, FrameTime() * 5)
 		local boxsize = Lerp(hand.anim, size, size / 2) * (1 - math.sin(hand.pop * math.pi) * 0.4)
 
 		local x = hand.pos.x + math.Rand(-1, 1) * shake
 		local y = hand.pos.y + math.Rand(-1, 1) * shake
 
-		surface.SetDrawColor(255, 255 * (1 - tired), 255 * (1 - tired), 255)
+		surface.SetDrawColor(Lerp(tired, 255, 230), Lerp(tired, 255, 73), Lerp(tired, 255, 73), hand.alpha)
 		surface.SetMaterial(hand.grabbing and matHandClosed or matHandOpen)
 		DrawHandIcon(x, y, boxsize, hand)
 	end
