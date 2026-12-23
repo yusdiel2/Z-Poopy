@@ -1,4 +1,3 @@
- 
 local att, ent, oldEntView
 follow = follow or nil
 local vecZero, vecFull, angZero = Vector(0, 0, 0), Vector(1, 1, 1), Angle(0, 0, 0)
@@ -761,3 +760,67 @@ hook.Add("Move","PushAwayRagdolls",function(ply) --// lagging
 		ent.pushCooldown = CurTime() + 0.1
     end
 end)]]
+
+local hg_fakehands = CreateClientConVar("hg_fakehands", "1", true, false, "Toggle hand icons while ragdolled", 0, 1)
+local hg_fake_stamina = ConVarExists("hg_fake_stamina") and GetConVar("hg_fake_stamina") or CreateConVar("hg_fake_stamina", "1", FCVAR_REPLICATED, "Enables stamina when ragdolled", 0, 1)
+local tblHands = {
+	{bone = "ValveBiped.Bip01_L_Hand", middle = "ValveBiped.Bip01_L_Finger2", grab = "ValveBiped.Bip01_L_Finger11", amputated = "larmamputated"},
+	{bone = "ValveBiped.Bip01_R_Hand", middle = "ValveBiped.Bip01_R_Finger2", grab = "ValveBiped.Bip01_R_Finger11", amputated = "rarmamputated"}
+}
+
+hook.Add("HUDPaint", "hg_FakeHands", function()
+	if !hg_fakehands:GetBool() then return end
+
+	local org = lply.organism
+	local show = IsValid(follow) and lply:Alive() and GetViewEntity() == lply and !hg_thirdperson:GetBool() and !hg.RagdollCombatInUse(lply) and !(org and org.otrub)
+
+	local size = ScrH() * 0.18
+	local stamina = org and org.stamina
+	local tired = hg_fake_stamina:GetBool() and stamina and stamina[1] and math_Clamp(1 - stamina[1] / (stamina.max or 180), 0, 1) or 0
+	local shake = ScrH() * 0.009 * tired
+
+	for _, hand in ipairs(tblHands) do
+		local visible = false
+
+		if show and !(org and org[hand.amputated]) then
+			local bone = follow:LookupBone(hand.bone)
+			local middle = follow:LookupBone(hand.middle)
+			local mat = bone and follow:GetBoneMatrix(bone)
+			local matMiddle = middle and follow:GetBoneMatrix(middle)
+
+			if mat and matMiddle then
+				local pos = LerpVector(0.5, mat:GetTranslation(), matMiddle:GetTranslation()):ToScreen()
+
+				if pos.visible then
+					local grab = follow:LookupBone(hand.grab)
+					local grabbing = grab and not follow:GetManipulateBoneAngles(grab):IsZero()
+
+					if grabbing and !hand.grabbing then
+						hand.pop = 1
+					end
+
+					hand.grabbing = grabbing
+					hand.pos = pos
+					visible = true
+				end
+			end
+		end
+
+		if !visible then
+			hand.grabbing = false
+			hand.anim = 0
+			hand.pop = 0
+			continue
+		end
+
+		hand.anim = LerpFT(0.2, hand.anim or 0, hand.grabbing and 1 or 0)
+		hand.pop = math.Approach(hand.pop or 0, 0, FrameTime() * 5)
+		local boxsize = Lerp(hand.anim, size, size / 2) * (1 - math.sin(hand.pop * math.pi) * 0.4)
+
+		local x = hand.pos.x + math.Rand(-1, 1) * shake
+		local y = hand.pos.y + math.Rand(-1, 1) * shake
+
+		surface.SetDrawColor(255, 255 * (1 - tired), 255 * (1 - tired), 255)
+		surface.DrawRect(x - boxsize / 2, y - boxsize / 2, boxsize, boxsize)
+	end
+end)
