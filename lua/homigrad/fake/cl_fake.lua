@@ -791,7 +791,8 @@ hook.Add("HUDPaintBackground", "hg_FakeHands", function()
 	local size = ScrH() * 0.18
 	local stamina = org and org.stamina
 	local tired = hg_fake_stamina:GetBool() and stamina and stamina[1] and math_Clamp(1 - stamina[1] / (stamina.max or 180), 0, 1) or 0
-	local shake = ScrH() * 0.009 * tired
+	local pain = math_Clamp((org and org.pain or 0) / 100, 0, 1)
+	local shake = ScrH() * 0.009 * (tired + pain)
 
 	for _, hand in ipairs(tblHands) do
 		local visible = false
@@ -852,15 +853,17 @@ hook.Add("HUDPaintBackground", "hg_FakeHands", function()
 		end
 
 		hand.anim = LerpFT(0.2, hand.anim or 0, hand.grabbing and 1 or 0)
-		local inuse = hand.grabbing or hg.KeyDown(lply, hand.key)
+		local inuse = !(org and org.pain and org.pain > 100) and !GetGlobalBool("RadialInventory", false) and (hand.grabbing or hg.KeyDown(lply, hand.key))
 		hand.alpha = LerpFT(inuse and 0.5 or 0.1, hand.alpha or 0, inuse and 255 or 0)
 		hand.pop = math.Approach(hand.pop or 0, 0, FrameTime() * 5)
-		local boxsize = Lerp(hand.anim, size, size / 2) * (1 - math.sin(hand.pop * math.pi) * 0.4)
+		local boxsize = Lerp(hand.anim, size * 0.5, size / 2)
 
-		local x = hand.pos.x + math.Rand(-1, 1) * shake
-		local y = hand.pos.y + math.Rand(-1, 1) * shake
+		local jolt = shake + size * 0.04 * hand.pop
+		local x = hand.pos.x + math.Rand(-1, 1) * jolt
+		local y = hand.pos.y + math.Rand(-1, 1) * jolt
 
-		surface.SetDrawColor(Lerp(tired, 255, 230), Lerp(tired, 255, 73), Lerp(tired, 255, 73), hand.alpha)
+		local tint = math.max(tired, pain)
+		surface.SetDrawColor(Lerp(tint, 255, 230), Lerp(tint, 255, 73), Lerp(tint, 255, 73), hand.alpha)
 		surface.SetMaterial(hand.grabbing and matHandClosed or matHandOpen)
 		DrawHandIcon(x, y, boxsize, hand)
 	end
