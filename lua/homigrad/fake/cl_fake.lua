@@ -767,7 +767,7 @@ local matHandOpen = Material("homigrad/fake/hand_open.png")
 local matHandClosed = Material("homigrad/fake/hand_closed.png")
 local tblHands = {
 	{bone = "ValveBiped.Bip01_L_Hand", middle = "ValveBiped.Bip01_L_Finger2", grab = "ValveBiped.Bip01_L_Finger11", amputated = "larmamputated", key = IN_SPEED, u1 = 1, u2 = 0, rotate = -45},
-	{bone = "ValveBiped.Bip01_R_Hand", middle = "ValveBiped.Bip01_R_Finger2", grab = "ValveBiped.Bip01_R_Finger11", amputated = "rarmamputated", key = IN_WALK, u1 = 0, u2 = 1, rotate = 45}
+	{bone = "ValveBiped.Bip01_R_Hand", middle = "ValveBiped.Bip01_R_Finger2", grab = "ValveBiped.Bip01_R_Finger11", amputated = "rarmamputated", key = IN_WALK, u1 = 0, u2 = 1, rotate = 45, holds = true}
 }
 
 local function DrawHandIcon(x, y, size, hand)
@@ -793,6 +793,9 @@ hook.Add("HUDPaintBackground", "hg_FakeHands", function()
 	local tired = hg_fake_stamina:GetBool() and stamina and stamina[1] and math_Clamp(1 - stamina[1] / (stamina.max or 180), 0, 1) or 0
 	local pain = math_Clamp((org and org.pain or 0) / 100, 0, 1)
 	local shake = ScrH() * 0.009 * (tired + pain)
+
+	local wep = lply:GetActiveWeapon()
+	local holding = (IsValid(wep) and wep:GetClass() ~= "weapon_hands_sh") or IsValid(lply:GetNetVar("carryent")) or IsValid(lply:GetNetVar("carryent2"))
 
 	for _, hand in ipairs(tblHands) do
 		local visible = false
@@ -853,7 +856,7 @@ hook.Add("HUDPaintBackground", "hg_FakeHands", function()
 		end
 
 		hand.anim = LerpFT(0.2, hand.anim or 0, hand.grabbing and 1 or 0)
-		local inuse = pain < 1 and (hand.grabbing or hg.KeyDown(lply, hand.key))
+		local inuse = pain < 1 and !(hand.holds and holding) and (hand.grabbing or hg.KeyDown(lply, hand.key))
 		hand.alpha = LerpFT(inuse and 0.5 or 0.1, hand.alpha or 0, inuse and 255 or 0)
 		hand.pop = math.Approach(hand.pop or 0, 0, FrameTime() * 5)
 		local boxsize = Lerp(hand.anim, size * 0.5, size / 2)
