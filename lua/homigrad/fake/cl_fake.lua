@@ -853,7 +853,7 @@ hook.Add("HUDPaintBackground", "hg_FakeHands", function()
 		end
 
 		hand.anim = LerpFT(0.2, hand.anim or 0, hand.grabbing and 1 or 0)
-		local inuse = !(org and org.pain and org.pain > 100) and !GetGlobalBool("RadialInventory", false) and (hand.grabbing or hg.KeyDown(lply, hand.key))
+		local inuse = pain < 1 and (hand.grabbing or hg.KeyDown(lply, hand.key))
 		hand.alpha = LerpFT(inuse and 0.5 or 0.1, hand.alpha or 0, inuse and 255 or 0)
 		hand.pop = math.Approach(hand.pop or 0, 0, FrameTime() * 5)
 		local boxsize = Lerp(hand.anim, size * 0.5, size / 2)
