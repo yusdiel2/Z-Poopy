@@ -800,7 +800,11 @@ hook.Add("HUDPaintBackground", "hg_FakeHands", function()
 	for _, hand in ipairs(tblHands) do
 		local visible = false
 
-		if show and !(org and org[hand.amputated]) then
+		local frozen = hand.holds and holding
+
+		if show and !(org and org[hand.amputated]) and frozen then
+			visible = hand.pos != nil and (hand.alpha or 0) > 1
+		elseif show and !(org and org[hand.amputated]) then
 			local bone = follow:LookupBone(hand.bone)
 			local middle = follow:LookupBone(hand.middle)
 			local mat = bone and follow:GetBoneMatrix(bone)
@@ -852,6 +856,7 @@ hook.Add("HUDPaintBackground", "hg_FakeHands", function()
 			hand.anim = 0
 			hand.pop = 0
 			hand.alpha = nil
+			hand.pos = nil
 			continue
 		end
 
@@ -861,7 +866,7 @@ hook.Add("HUDPaintBackground", "hg_FakeHands", function()
 		hand.pop = math.Approach(hand.pop or 0, 0, FrameTime() * 5)
 		local boxsize = Lerp(hand.anim, size * 0.5, size / 2)
 
-		local jolt = shake + size * 0.04 * hand.pop
+		local jolt = frozen and 0 or shake + size * 0.04 * hand.pop
 		local x = hand.pos.x + math.Rand(-1, 1) * jolt
 		local y = hand.pos.y + math.Rand(-1, 1) * jolt
 
