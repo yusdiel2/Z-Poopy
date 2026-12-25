@@ -751,6 +751,7 @@ hook.Add("Think", "Fake", function()
 				end
 			end
 		end
+		ragdoll:SetNWBool("hg_choking", IsValid(ragdoll.ConsLH) and IsValid(ragdoll.ConsRH) and IsValid(ragdoll.ConsLH.choking) and ragdoll.ConsLH.choking == ragdoll.ConsRH.choking)
 		-- Zavtra yje
 		if IsValid(ragdoll.ConsLH) and IsValid(ragdoll.ConsRH) and IsValid(ragdoll.ConsLH.choking) and ragdoll.ConsLH.choking == ragdoll.ConsRH.choking then
 			local choking1 = ragdoll.ConsLH.choking

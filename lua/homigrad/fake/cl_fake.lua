@@ -793,6 +793,7 @@ hook.Add("HUDPaintBackground", "hg_FakeHands", function()
 	local tired = hg_fake_stamina:GetBool() and stamina and stamina[1] and math_Clamp(1 - stamina[1] / (stamina.max or 180), 0, 1) or 0
 	local pain = math_Clamp((org and org.pain or 0) / 100, 0, 1)
 	local shake = ScrH() * 0.009 * (tired + pain)
+	local choke = IsValid(follow) and follow:GetNWBool("hg_choking") and ScrH() * 0.007 or 0
 
 	local wep = lply:GetActiveWeapon()
 	local holding = (IsValid(wep) and wep:GetClass() ~= "weapon_hands_sh") or IsValid(lply:GetNetVar("carryent")) or IsValid(lply:GetNetVar("carryent2"))
@@ -866,7 +867,7 @@ hook.Add("HUDPaintBackground", "hg_FakeHands", function()
 		hand.pop = math.Approach(hand.pop or 0, 0, FrameTime() * 5)
 		local boxsize = Lerp(hand.anim, size * 0.5, size / 2)
 
-		local jolt = frozen and 0 or shake + size * 0.04 * hand.pop
+		local jolt = frozen and 0 or shake + choke + size * 0.04 * hand.pop
 		local x = hand.pos.x + math.Rand(-1, 1) * jolt
 		local y = hand.pos.y + math.Rand(-1, 1) * jolt
 
